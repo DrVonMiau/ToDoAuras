@@ -280,6 +280,7 @@ function ns.AuraAny(title, names, opts)
 		label = title,
 		names = names,
 		default = opts.default,
+		specs = opts.specs,
 		Events = { "UNIT_AURA", "SPELLS_CHANGED", "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED",
 			"COMBAT_TEXT_UPDATE" },
 		OnEvent = function(t, event, unit, info, spellID, sentID)
@@ -499,6 +500,7 @@ function ns.WeaponImbue(names, opts)
 			key = slotKey,
 			title = slotTitle,
 			default = opts.default,
+			specs = opts.specs,
 			Events = { "UNIT_INVENTORY_CHANGED", "UNIT_SPELLCAST_SUCCEEDED" },
 			OnEvent = function(t, event, unit, _, spellID)
 				if t ~= slots[1] then return end -- the main-hand tracker handles casts for both

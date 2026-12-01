@@ -22,7 +22,7 @@ Made for **WoW: Forever**.
 
 | Class | Tracked (ticked by default) | Optional |
 |---|---|---|
-| Shaman | Weapon imbue (main hand and off-hand), Lightning Shield, Fire / Earth / Water / Air totems, Maelstrom Weapon x5 alert | |
+| Shaman | Weapon imbue (main hand and off-hand), Lightning Shield (Elemental, Enhancement), Water Shield (Restoration), Fire / Earth / Water / Air totems, Maelstrom Weapon x5 alert (Enhancement) | |
 | Warrior | Battle Shout | |
 | Paladin | Blessing, Paladin aura | Righteous Fury |
 | Hunter | Aspect | Trueshot Aura |
@@ -35,6 +35,8 @@ Made for **WoW: Forever**.
 - **Group buffs count:** a buff from another player counts too, for example Prayer of Fortitude
   or Greater Blessing of Kings.
 - **Only spells you know:** spells your character hasn't learned are skipped.
+- **Per spec:** with dual spec, each spec keeps its own ticks, and ToDoAuras switches when you
+  swap. Where the table names a spec, that item is ticked by default only in that spec.
 - **Weapon imbues and poisons:** these appear only once you've used one on that character. The
   name comes from your last cast.
 - **Totems:** an expired totem shows only during combat, and clears when combat ends or you drop
@@ -52,7 +54,7 @@ Made for **WoW: Forever**.
 
 Type `/tda` to open the settings window (or Options → AddOns → ToDoAuras → *Open ToDoAuras settings*):
 
-- **What to track:** tick or untick each item, saved per character.
+- **What to track:** tick or untick each item, saved per character and per spec.
 - **Warn when less than:** how many seconds before something expires the row appears (1 to 30).
 - **List size.**
 - **Fade expired rows after:** let them fade out after some seconds (default: never).

@@ -84,10 +84,10 @@ local function Build()
 	intro:SetPoint("RIGHT", win, "RIGHT", -26, 0)
 	intro:SetJustifyH("LEFT")
 	intro:SetText("Rows appear only when something runs out soon or has run out. "
-		.. "Ticks are saved per character.")
+		.. "Ticks are saved per character and per spec.")
 
-	local className = UnitClass("player") or "This class"
-	local head = Section(win, className .. ": track", intro, -14)
+	local head = Section(win, "", intro, -14)
+	win.head = head
 
 	local last = head
 	win.boxes = {}
@@ -170,6 +170,8 @@ end
 
 function Refresh()
 	if not built then return end
+	local className = UnitClass("player") or "This class"
+	win.head:SetText(className .. (ns.specName and (" (" .. ns.specName .. ")") or "") .. ": track")
 	for _, cb in ipairs(win.boxes) do
 		local bar = win.barOf[cb]
 		if bar then cb:SetChecked(ns.BarEnabled(bar)) else cb:SetChecked(ns.Enabled(cb.tracker)) end

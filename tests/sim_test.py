@@ -453,6 +453,34 @@ check("old client: no bar, no error", "can't draw it" in str(L.eval("chatlog")),
 L, G, ns = load('class = "WARRIOR"')
 check("warrior: no bar", len(ns["bars"]), 0)
 
+# --- 1.8.0: ticks per spec (Enhancement / Restoration) --------------------------------
+SPEC = 'specIdx = 2; specNames = {"Elemental", "Enhancement", "Restoration"}; C_SpecializationInfo = { GetSpecialization = function() return specIdx end, GetSpecializationInfo = function(i) return 260 + i, specNames[i] end }; known["Water Shield"] = true; spellIDs["Water Shield"] = 24398; '
+L, G, ns = load(SPEC)
+def tracked(ns):
+    t = ns["trackers"]; return sorted(t[i]["key"] for i in range(1, len(t)+1) if ns["Enabled"](t[i]))
+check("enhancement: Lightning Shield, not Water Shield", ("shield" in tracked(ns), "watershield" in tracked(ns)), (True, False))
+check("enhancement: Maelstrom alert on", ns["BarEnabled"](ns["bars"][1]), True)
+check("enhancement: no shield up -> Lightning Shield expired", rows(G), ["Lightning Shield expired"])
+L.execute('specIdx = 3'); G.fire("ACTIVE_TALENT_GROUP_CHANGED")
+check("swap to resto: Water Shield instead", ("shield" in tracked(ns), "watershield" in tracked(ns)), (False, True))
+check("resto: Maelstrom alert off", (ns["BarEnabled"](ns["bars"][1]), L.eval('auraSlots.msbar.container._unit')), (False, "none"))
+check("resto rows: Water Shield expired, no Lightning Shield", rows(G), ["Water Shield expired"])
+ns["SetTracked"]("imbue", False)
+L.execute('specIdx = 2'); G.fire("ACTIVE_TALENT_GROUP_CHANGED")
+check("back to enhancement: its own ticks", ("imbue" in tracked(ns), "shield" in tracked(ns), ns["BarEnabled"](ns["bars"][1])), (True, True, True))
+L.execute('specIdx = 3'); G.fire("ACTIVE_TALENT_GROUP_CHANGED")
+check("resto remembers its untick", "imbue" in tracked(ns), False)
+G.SlashCmdList.TODOAURAS("")
+check("settings window names the spec", L.eval("ToDoAurasSettings.head._text"), "Shaman (Restoration): track")
+# ticks from before 1.8 carry over to every spec
+L, G, ns = load(SPEC + 'ToDoAurasCharDB = { track = { firetotem = false } }')
+check("old untick kept in enhancement", "firetotem" in tracked(ns), False)
+L.execute('specIdx = 3'); G.fire("ACTIVE_TALENT_GROUP_CHANGED")
+check("old untick kept in resto", "firetotem" in tracked(ns), False)
+# a game version without spec info: everything on by default
+L, G, ns = load('known["Water Shield"] = true; spellIDs["Water Shield"] = 24398')
+check("no spec info: both shields tracked", ("shield" in tracked(ns), "watershield" in tracked(ns)), (True, True))
+
 # --- every class loads --------------------------------------------------------
 for cls in ("WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "MAGE", "WARLOCK", "DRUID", "DEATHKNIGHT"):
     L, G, ns = load(f'class = "{cls}"')

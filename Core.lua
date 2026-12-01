@@ -109,12 +109,76 @@ end
 
 local db, cdb
 
+-- Ticks are saved per spec (cdb.specTrack[spec key]); cdb.track is the
+-- active spec's table. A tracker can be ticked by default only in some specs
+-- (t.specs = { 2 } for Enhancement, etc.).
+local function SpecDefault(t)
+	if t.specs and ns.specIndex then
+		for _, i in ipairs(t.specs) do
+			if i == ns.specIndex then return true end
+		end
+		return false
+	end
+	return t.default ~= false
+end
+
 local function Enabled(t)
 	local v = cdb.track[t.key]
-	if v == nil then return t.default ~= false end
+	-- ticks from before 1.8 (one list for every spec) still count where a spec has none
+	if v == nil and cdb.baseTrack then v = cdb.baseTrack[t.key] end
+	if v == nil then return SpecDefault(t) end
 	return v
 end
 ns.Enabled = Enabled
+ns.SpecDefault = SpecDefault
+
+-- The active spec: its talent tree (1-3) and name when the game says,
+-- otherwise the dual-spec group (1 or 2).
+local function Number(f, ...)
+	if type(f) ~= "function" then return nil end
+	local ok, v = ns.Safe(f, ...)
+	if ok and type(v) == "number" and v > 0 then return v end
+	return nil
+end
+
+local function ActiveSpec()
+	local S = C_SpecializationInfo
+	local index = Number(S and S.GetSpecialization) or Number(GetSpecialization)
+	local name
+	if index then
+		local f = (S and S.GetSpecializationInfo) or GetSpecializationInfo
+		if type(f) == "function" then
+			local ok, _, n = ns.Safe(f, index)
+			if ok and type(n) == "string" then name = n end
+		end
+		return "spec" .. index, index, name
+	end
+	local group = Number(S and S.GetActiveSpecGroup) or Number(GetActiveSpecGroup)
+		or Number(GetActiveTalentGroup) or 1
+	return "group" .. group, nil, nil
+end
+
+-- Switch the ticks to the active spec. Returns true if the spec changed.
+function ns.UseSpec()
+	local key, index, name = ActiveSpec()
+	if not cdb.specTrack then
+		-- before 1.8 there was one list for every spec: keep it as the base
+		cdb.specTrack = {}
+		cdb.baseTrack = cdb.track
+	end
+	cdb.specTrack[key] = cdb.specTrack[key] or {}
+	ns.specIndex, ns.specName = index, name
+	if ns.specKey == key then return false end
+	local first = ns.specKey == nil
+	ns.specKey = key
+	cdb.track = cdb.specTrack[key]
+	for _, t in ipairs(ns.trackers) do
+		if not Enabled(t) then t.status = "none"; t.expires = nil end
+	end
+	if ns.OnSpecChanged then ns.OnSpecChanged(first) end
+	if ns.RefreshPanel then ns.RefreshPanel() end
+	return true
+end
 
 ---------------------------------------------------------------------------
 -- Display
@@ -454,6 +518,10 @@ end
 -- Startup and events
 ---------------------------------------------------------------------------
 
+-- a dual-spec swap (the event names differ between game versions)
+local SPEC_EVENTS = { ACTIVE_TALENT_GROUP_CHANGED = true, PLAYER_SPECIALIZATION_CHANGED = true,
+	PLAYER_TALENT_UPDATE = true }
+
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
 f:SetScript("OnEvent", function(self, event, ...)
@@ -497,7 +565,11 @@ f:SetScript("OnEvent", function(self, event, ...)
 			"PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_CONTROL_GAINED", "PLAYER_CONTROL_LOST" }) do
 			self:RegisterEvent(e)
 		end
+		for e in pairs(SPEC_EVENTS) do pcall(self.RegisterEvent, self, e) end
 		return
+	end
+	if SPEC_EVENTS[event] or event == "PLAYER_ENTERING_WORLD" then
+		if ns.UseSpec() and cdb.logging then ns.Log("spec -> " .. tostring(ns.specKey) .. " " .. tostring(ns.specName)) end
 	end
 	if cdb.logging then
 		if event == "UNIT_SPELLCAST_SUCCEEDED" then

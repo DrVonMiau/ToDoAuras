@@ -18,9 +18,8 @@ local FULL = { 1, 0.82, 0.15 }   -- gold text, with a pulsing glow
 local TEX = "Interface\\TargetingFrame\\UI-StatusBar"
 
 local function Enabled(b)
-	local v = ns.cdb and ns.cdb.track and ns.cdb.track[b.key]
-	if v == nil then return true end
-	return v
+	if not (ns.cdb and ns.cdb.track and ns.Enabled) then return false end
+	return ns.Enabled(b) -- per spec, like the list's ticks
 end
 ns.BarEnabled = Enabled
 
@@ -201,7 +200,7 @@ end
 
 function ns.StackBar(opts)
 	local b = { key = opts.key, title = opts.title, spellIDs = opts.spellIDs, max = opts.max or 5,
-		label = opts.label or opts.title, icon = opts.icon }
+		label = opts.label or opts.title, icon = opts.icon, specs = opts.specs, default = opts.default }
 	ns.bars[#ns.bars + 1] = b
 	return b
 end
@@ -242,6 +241,13 @@ function ns.BarUnlocked(key)
 		if b.key == key then return b.moving and true or false end
 	end
 	return false
+end
+
+-- a spec swap turns the alert on or off for the new spec
+function ns.OnSpecChanged()
+	for _, b in ipairs(ns.bars) do
+		if b.built then Apply(b) end
+	end
 end
 
 local ev = CreateFrame("Frame")

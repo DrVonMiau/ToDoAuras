@@ -1,5 +1,13 @@
 # ToDoAuras
 
+## 1.8.0
+- Ticks are now saved **per spec**. With dual spec, each spec keeps its own list, and
+  ToDoAuras switches when you swap. The settings window shows which spec you're editing.
+  Ticks from before 1.8 still apply to every spec until you change them there.
+- Shaman: the defaults follow your spec. Lightning Shield is ticked for Elemental and
+  Enhancement, and the new **Water Shield** for Restoration. The Maelstrom Weapon x5 alert
+  is on for Enhancement only. Earthliving Weapon counts as a weapon imbue.
+
 ## 1.7.3
 - Lightning Shield lost mid-fight now reads "Lightning Shield expired" (red) instead of the
   yellow "may be gone". Counting charges has proved accurate in play.
