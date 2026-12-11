@@ -269,6 +269,9 @@ end
 -- opts.targeted: the spell can be cast on others (Fortitude, Mark of the
 -- Wild...): your own cast counts only when it went on you.
 -- opts.group: names of group versions (Gift of the Wild...) that always include you.
+-- opts.chargesFor: count charges only while this one of the names is up
+-- (Lightning Shield, not Water Shield).
+-- opts.prefer: { [spec] = name } to name when none of them has been seen yet.
 function ns.AuraAny(title, names, opts)
 	opts = opts or {}
 	local isName, isGroup = {}, {}
@@ -313,7 +316,8 @@ function ns.AuraAny(title, names, opts)
 			end
 			if event == "COMBAT_TEXT_UPDATE" then
 				if not ns.Secret(unit) and HITS[unit] then ns.hitAt = GetTime() end
-				if opts.charges and InCombatLockdown() and t.status == "active" then
+				if opts.charges and InCombatLockdown() and t.status == "active"
+					and (not opts.chargesFor or t.label == opts.chargesFor) then
 					local now = GetTime()
 					if not ns.Secret(unit) and HITS[unit] then
 						-- a hit uses a charge, at most one every few seconds
@@ -447,6 +451,9 @@ function ns.AuraAny(title, names, opts)
 			t.status = "missing"
 			t.expires = nil
 			if not InCombatLockdown() then t.iid = nil end
+			-- name the one this spec uses (Water Shield for Restoration)
+			local p = opts.prefer and ns.specIndex and opts.prefer[ns.specIndex]
+			if p and ns.Knows(p) then t.label, t.icon = p, ns.SpellIcon(p) end
 			if not t.icon then
 				for _, n in ipairs(names) do
 					if ns.Knows(n) then t.label, t.icon = n, ns.SpellIcon(n); break end

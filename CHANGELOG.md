@@ -1,5 +1,17 @@
 # ToDoAuras
 
+## 1.8.1
+- Shaman: Lightning Shield and Water Shield are now **one row**, like the weapon imbues.
+  Either shield clears it, in any spec. When neither is up it names the one your spec
+  uses (Water Shield for Restoration, Lightning Shield otherwise).
+- Water Shield lost mid-fight now shows as expired too, counted from hits like Lightning
+  Shield.
+- Ticks per spec now really follow your spec. On Forever, the game's spec function doesn't
+  follow a dual-spec swap; ToDoAuras now reads your talents instead (the talent column with
+  the most points, in the active spec's talents). Ticks saved before this may have landed
+  under the wrong spec, so they now count for every spec, except the Maelstrom Weapon x5
+  alert, which goes back to its spec default (on for Enhancement only).
+
 ## 1.8.0
 - Ticks are now saved **per spec**. With dual spec, each spec keeps its own list, and
   ToDoAuras switches when you swap. The settings window shows which spec you're editing.

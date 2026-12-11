@@ -141,7 +141,91 @@ local function Number(f, ...)
 	return nil
 end
 
+-- Forever keeps a class's talents in one tree whose spec columns are node
+-- groups (the old per-tree points read 0, and the game's spec function
+-- doesn't follow a dual-spec swap). The spec is the column with the most
+-- points spent, in the active dual-spec group's talents.
+local function Configs()
+	local out = {}
+	local S, CT = C_SpecializationInfo, C_ClassTalents
+	if S and S.GetActiveSpecGroup and S.GetCombatConfigIDForSpecGroup then
+		local g = Number(S.GetActiveSpecGroup)
+		local c = g and Number(S.GetCombatConfigIDForSpecGroup, g)
+		if c then out[#out + 1] = c end
+	end
+	local c = CT and Number(CT.GetActiveConfigID)
+	if c and c ~= out[1] then out[#out + 1] = c end
+	return out
+end
+
+-- -> { { name, points }, ... } left to right, or nil
+local function Columns(config)
+	local T = C_Traits
+	if not (T and T.GetConfigInfo and T.GetGroupDisplayInfoByTreeID) then return nil end
+	local ok, info = ns.Safe(T.GetConfigInfo, config)
+	local tree = ok and type(info) == "table" and type(info.treeIDs) == "table" and info.treeIDs[1]
+	if type(tree) ~= "number" or Secret(tree) then return nil end
+	local ok2, groups = ns.Safe(T.GetGroupDisplayInfoByTreeID, tree)
+	if not (ok2 and type(groups) == "table" and groups[1]) then return nil end
+	local cols, byID = {}, {}
+	for i, g in ipairs(groups) do
+		if type(g) == "table" and g.groupID then
+			local name = g.displayName
+			if type(name) ~= "string" or Secret(name) then name = nil end
+			cols[#cols + 1] = { id = g.groupID, name = name, order = tonumber(g.orderIndex) or i, seq = i, points = 0 }
+		end
+	end
+	table.sort(cols, function(a, b)
+		if a.order ~= b.order then return a.order < b.order end
+		return a.seq < b.seq
+	end)
+	for _, c in ipairs(cols) do byID[c.id] = c end
+	local found
+	if T.GetGroupCurrencyInfo then
+		local ids = {}
+		for i, c in ipairs(cols) do ids[i] = c.id end
+		local ok3, spent = ns.Safe(T.GetGroupCurrencyInfo, config, ids)
+		if ok3 and type(spent) == "table" then
+			for _, g in ipairs(spent) do
+				local cur = type(g) == "table" and type(g.currencyInfos) == "table" and g.currencyInfos[1]
+				local c = cur and byID[g.traitNodeGroupID]
+				if c and type(cur.spent) == "number" and not Secret(cur.spent) then c.points, found = cur.spent, true end
+			end
+		end
+	end
+	if not found and T.GetTreeNodes and T.GetNodeInfo then
+		local ok4, nodes = ns.Safe(T.GetTreeNodes, tree)
+		if ok4 and type(nodes) == "table" then
+			for _, id in ipairs(nodes) do
+				local ok5, n = ns.Safe(T.GetNodeInfo, config, id)
+				local rank = ok5 and type(n) == "table" and n.ranksPurchased
+				if type(rank) == "number" and not Secret(rank) and rank > 0 and type(n.groupIDs) == "table" then
+					for _, gid in ipairs(n.groupIDs) do
+						local c = byID[gid]
+						if c then c.points = c.points + rank; break end
+					end
+				end
+			end
+		end
+	end
+	return cols
+end
+
+-- -> index, name of the talent column with the most points, or nil
+local function TalentSpec()
+	for _, config in ipairs(Configs()) do
+		local cols = Columns(config)
+		local best
+		for i, c in ipairs(cols or {}) do
+			if c.points > 0 and (not best or c.points > cols[best].points) then best = i end
+		end
+		if best then return best, cols[best].name end
+	end
+end
+
 local function ActiveSpec()
+	local ti, tname = TalentSpec()
+	if ti then return "spec" .. ti, ti, tname end
 	local S = C_SpecializationInfo
 	local index = Number(S and S.GetSpecialization) or Number(GetSpecialization)
 	local name
@@ -165,6 +249,23 @@ function ns.UseSpec()
 		-- before 1.8 there was one list for every spec: keep it as the base
 		cdb.specTrack = {}
 		cdb.baseTrack = cdb.track
+	end
+	if cdb.specV ~= 2 then
+		-- before 1.8.1 the spec was often misread, so ticks saved "per spec" may
+		-- belong to any spec: keep them as the base for every spec, except
+		-- items whose defaults follow the spec (those go back to the defaults)
+		cdb.specV = 2
+		local bySpec = {}
+		for _, t in ipairs(ns.trackers) do if t.specs then bySpec[t.key] = true end end
+		for _, b in ipairs(ns.bars or {}) do if b.specs then bySpec[b.key] = true end end
+		local base = cdb.baseTrack or {}
+		for _, list in pairs(cdb.specTrack) do
+			for k, v in pairs(list) do
+				if not bySpec[k] and base[k] == nil then base[k] = v end
+			end
+		end
+		cdb.baseTrack, cdb.specTrack = base, {}
+		if ns.specKey then cdb.track = {}; cdb.specTrack[ns.specKey] = cdb.track end
 	end
 	cdb.specTrack[key] = cdb.specTrack[key] or {}
 	ns.specIndex, ns.specName = index, name
@@ -520,7 +621,7 @@ end
 
 -- a dual-spec swap (the event names differ between game versions)
 local SPEC_EVENTS = { ACTIVE_TALENT_GROUP_CHANGED = true, PLAYER_SPECIALIZATION_CHANGED = true,
-	PLAYER_TALENT_UPDATE = true }
+	PLAYER_TALENT_UPDATE = true, TRAIT_CONFIG_UPDATED = true, CHARACTER_POINTS_CHANGED = true }
 
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")

@@ -22,7 +22,7 @@ Made for **WoW: Forever**.
 
 | Class | Tracked (ticked by default) | Optional |
 |---|---|---|
-| Shaman | Weapon imbue (main hand and off-hand), Lightning Shield (Elemental, Enhancement), Water Shield (Restoration), Fire / Earth / Water / Air totems, Maelstrom Weapon x5 alert (Enhancement) | |
+| Shaman | Weapon imbue (main hand and off-hand), Lightning Shield or Water Shield (either one counts), Fire / Earth / Water / Air totems, Maelstrom Weapon x5 alert (Enhancement) | |
 | Warrior | Battle Shout | |
 | Paladin | Blessing, Paladin aura | Righteous Fury |
 | Hunter | Aspect | Trueshot Aura |
@@ -47,7 +47,7 @@ Made for **WoW: Forever**.
   combat too.
 - **In combat**, Forever hides your buffs from addons. ToDoAuras follows what still comes
   through: your own casts, weapon enchants, totems, and the game's anonymous "a buff faded"
-  text. A Lightning Shield lost mid-fight shows as expired, worked out by counting its charges
+  text. A Lightning or Water Shield lost mid-fight shows as expired, worked out by counting its charges
   as you get hit, and the game confirms it when combat ends.
 
 ## Settings

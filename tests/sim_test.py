@@ -458,11 +458,11 @@ SPEC = 'specIdx = 2; specNames = {"Elemental", "Enhancement", "Restoration"}; C_
 L, G, ns = load(SPEC)
 def tracked(ns):
     t = ns["trackers"]; return sorted(t[i]["key"] for i in range(1, len(t)+1) if ns["Enabled"](t[i]))
-check("enhancement: Lightning Shield, not Water Shield", ("shield" in tracked(ns), "watershield" in tracked(ns)), (True, False))
+check("enhancement: one shield row", ("shield" in tracked(ns), "watershield" in tracked(ns)), (True, False))
 check("enhancement: Maelstrom alert on", ns["BarEnabled"](ns["bars"][1]), True)
 check("enhancement: no shield up -> Lightning Shield expired", rows(G), ["Lightning Shield expired"])
 L.execute('specIdx = 3'); G.fire("ACTIVE_TALENT_GROUP_CHANGED")
-check("swap to resto: Water Shield instead", ("shield" in tracked(ns), "watershield" in tracked(ns)), (False, True))
+check("resto: same shield row", ("shield" in tracked(ns), "watershield" in tracked(ns)), (True, False))
 check("resto: Maelstrom alert off", (ns["BarEnabled"](ns["bars"][1]), L.eval('auraSlots.msbar.container._unit')), (False, "none"))
 check("resto rows: Water Shield expired, no Lightning Shield", rows(G), ["Water Shield expired"])
 ns["SetTracked"]("imbue", False)
@@ -479,7 +479,60 @@ L.execute('specIdx = 3'); G.fire("ACTIVE_TALENT_GROUP_CHANGED")
 check("old untick kept in resto", "firetotem" in tracked(ns), False)
 # a game version without spec info: everything on by default
 L, G, ns = load('known["Water Shield"] = true; spellIDs["Water Shield"] = 24398')
-check("no spec info: both shields tracked", ("shield" in tracked(ns), "watershield" in tracked(ns)), (True, True))
+check("no spec info: shield row tracked", "shield" in tracked(ns), True)
+
+# --- 1.8.1: either shield clears the row, like the imbues ---------------------------
+L, G, ns = load(SPEC + 'auras["Water Shield"] = {exp = now + 600}')
+check("enhancement with Water Shield: no row", rows(G), [])
+L.execute('specIdx = 3'); G.fire("ACTIVE_TALENT_GROUP_CHANGED")
+L.execute('auras["Water Shield"] = nil; auras["Lightning Shield"] = {exp = now + 600}'); G.fire("UNIT_AURA", "player")
+check("resto with Lightning Shield: no row", rows(G), [])
+L.execute('auras["Lightning Shield"] = nil'); G.fire("UNIT_AURA", "player")
+check("resto, neither up: Water Shield expired", rows(G), ["Water Shield expired"])
+# Water Shield is used up by hits too: the same charge guess
+L, G, ns = load(SPEC + 'hideInCombat = true; auras["Water Shield"] = {exp = now + 600, count = 3}')
+G.combat = True; G.fire("PLAYER_REGEN_DISABLED")
+for _ in range(4):
+    G.advance(4); hit(G)
+check("water shield: charges used up -> expired", rows(G), ["Water Shield expired"])
+
+# --- 1.8.1: Forever's talents: one tree, spec columns (C_Traits) ----------------
+TRAITS = SPEC + """
+specIdx = 1  -- the game's spec function keeps saying Elemental
+grp = 1; spent = { [101] = { [11] = 0, [12] = 31, [13] = 0 }, [102] = { [11] = 0, [12] = 0, [13] = 31 } }
+C_SpecializationInfo.GetActiveSpecGroup = function() return grp end
+C_SpecializationInfo.GetCombatConfigIDForSpecGroup = function(g) return 100 + g end
+C_Traits = {
+  GetConfigInfo = function(c) return { treeIDs = { 7 } } end,
+  GetGroupDisplayInfoByTreeID = function(t) return {
+    { groupID = 11, displayName = "Elemental", orderIndex = 0 },
+    { groupID = 12, displayName = "Enhancement", orderIndex = 1 },
+    { groupID = 13, displayName = "Restoration", orderIndex = 2 } } end,
+  GetGroupCurrencyInfo = function(c, ids)
+    local out = {}
+    for _, id in ipairs(ids) do out[#out+1] = { traitNodeGroupID = id, currencyInfos = { { spent = spent[c][id] } } } end
+    return out end,
+}
+"""
+L, G, ns = load(TRAITS)
+check("talent columns: enhancement although the game says elemental", (ns["specKey"], ns["specName"]), ("spec2", "Enhancement"))
+check("enhancement: Maelstrom alert on", ns["BarEnabled"](ns["bars"][1]), True)
+L.execute("grp = 2"); G.fire("ACTIVE_TALENT_GROUP_CHANGED")
+check("dual-spec swap: restoration", (ns["specKey"], ns["specName"]), ("spec3", "Restoration"))
+check("restoration: Maelstrom alert off", ns["BarEnabled"](ns["bars"][1]), False)
+ns["SetTracked"]("imbue", False)
+L.execute("grp = 1"); G.fire("ACTIVE_TALENT_GROUP_CHANGED")
+check("enhancement keeps its own ticks", "imbue" in tracked(ns), True)
+L.execute("grp = 2"); G.fire("ACTIVE_TALENT_GROUP_CHANGED")
+check("restoration remembers its untick", "imbue" in tracked(ns), False)
+# ticks saved under the misread spec move over once: kept for every spec,
+# except the spec-following Maelstrom alert, which goes back to its defaults
+L, G, ns = load(TRAITS + 'ToDoAurasCharDB = { track = {}, specTrack = { spec1 = { imbueoff = false, msbar = true, firetotem = false } }, baseTrack = {} }')
+check("old ticks kept in enhancement", ("imbueoff" in tracked(ns), "firetotem" in tracked(ns)), (False, False))
+L.execute("grp = 2"); G.fire("ACTIVE_TALENT_GROUP_CHANGED")
+check("old ticks kept in restoration too", "firetotem" in tracked(ns), False)
+check("Maelstrom alert back to its spec default in restoration", ns["BarEnabled"](ns["bars"][1]), False)
+check("moved only once", L.eval("ToDoAurasCharDB.specV"), 2)
 
 # --- every class loads --------------------------------------------------------
 for cls in ("WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "MAGE", "WARLOCK", "DRUID", "DEATHKNIGHT"):
